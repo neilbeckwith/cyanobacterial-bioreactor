@@ -369,7 +369,7 @@ function update(){
 }
 function drawChart(r){
   var c = document.getElementById("chart"), ctx = c.getContext("2d");
-  var W = c.width, H = c.height, padL = 74, padR = 24, padT = 26, padB = 52;
+  var W = c.width, H = c.height, padL = 100, padR = 24, padT = 26, padB = 52;
   ctx.clearRect(0, 0, W, H);
   var pts = [], ymax = 0;
   for (var I = 0; I <= 2000; I += 25){
@@ -388,7 +388,7 @@ function drawChart(r){
   for (var gy = 0; gy <= 4; gy++){
     var yv = ymax * gy / 4;
     ctx.beginPath(); ctx.moveTo(padL, yPix(yv)); ctx.lineTo(W - padR, yPix(yv)); ctx.stroke();
-    ctx.fillText(fmt(yv, 2), 12, yPix(yv) + 5);
+    ctx.textAlign = "right"; ctx.fillText(fmt(yv, 2), padL - 10, yPix(yv) + 5); ctx.textAlign = "left";
   }
   ctx.fillText("Incident light (µmol photons m⁻² s⁻¹)", W/2 - 150, H - 10);
   ctx.save(); ctx.translate(18, H/2 + 130); ctx.rotate(-Math.PI/2);
