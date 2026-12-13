@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyanobacterial Photobioreactor Simulator</title>
+<style>
+  :root{
+    --bg:#0d1f22; --panel:#143036; --panel2:#1a3d44; --ink:#eaf6f4; --muted:#a9c8c4;
+    --accent:#39d0a5; --accent2:#ffd166; --warn:#ff7b72; --line:#26525a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+  header{padding:20px 16px 6px;max-width:1180px;margin:0 auto}
+  h1{margin:0 0 4px;font-size:1.55rem}
+  .sub{color:var(--muted);margin:0 0 8px}
+  .disclaimer{background:#2a2113;border:1px solid #6b5518;color:#ffe1a8;border-radius:10px;padding:8px 12px;font-size:.88rem}
+  main{max-width:1180px;margin:0 auto;padding:12px 16px 32px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .card h2{margin:0 0 10px;font-size:1.05rem}
+  canvas{width:100%;height:auto;display:block;border-radius:10px}
+  #vessel{background:linear-gradient(#bfe8ef,#e8f7f5)}
+  #chart{background:#10282d}
+  .outputs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .out{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;text-align:left;color:var(--ink);font:inherit;width:100%}
+  .out .label{font-size:.78rem;color:var(--muted);display:block}
+  .out .value{font-size:1.18rem;font-weight:700}
+  .out .unit{font-size:.78rem;color:var(--muted)}
+  .out.wide{grid-column:1/-1}
+  #washout{display:none;background:#3a1714;border:1px solid var(--warn);color:#ffd9d5;border-radius:10px;padding:9px 12px;margin-top:12px;font-weight:600}
+  #limiting{margin-top:12px;background:#123a30;border:1px solid #1f6a54;border-radius:10px;padding:9px 12px}
+  .slider{margin:0 0 13px}
+  .slider .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .slider label{font-weight:600;font-size:.93rem}
+  .slider .val{color:var(--accent2);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.9rem}
+  .slider input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:2px 0 0}
+  .info-btn{background:none;border:1px solid var(--line);color:var(--accent);border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:.8rem;line-height:1;flex:none}
+  .note{display:none;color:var(--muted);font-size:.87rem;background:var(--panel2);border-radius:8px;padding:8px 10px;margin-top:4px}
+  .note.open{display:block}
+  .note b{color:var(--ink)}
+  .full{grid-column:1/-1}
+  .eq{background:#10282d;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-family:Georgia,serif;overflow-x:auto;white-space:nowrap;margin:8px 0}
+  details{margin:8px 0}
+  summary{cursor:pointer;font-weight:600}
+  .refs{font-size:.88rem;color:var(--muted)}
+  .refs p{margin:0 0 8px;padding-left:1.4em;text-indent:-1.4em}
+  footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;color:var(--muted);font-size:.85rem}
+  @media (max-width:820px){
+    main{grid-template-columns:1fr}
+    h1{font-size:1.3rem}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cyanobacterial Photobioreactor Simulator</h1>
+  <p class="sub">An illustrative, interactive model of a flat-panel photobioreactor growing
+  <i>Synechocystis</i> sp. PCC 6803, a model freshwater cyanobacterium. Move the sliders and watch
+  the culture, the outputs, and the light-response curve respond.</p>
+  <p class="disclaimer"><b>Educational model only.</b> This simulator is for learning how the
+  variables interact. It is not a design tool and must not be used to size or operate a real reactor.</p>
+</header>
+
+<main>
+  <section class="card" aria-label="Reactor and outputs">
+    <h2>The reactor</h2>
+    <canvas id="vessel" width="640" height="430"></canvas>
+    <div id="washout" role="alert"></div>
+    <div id="limiting" aria-live="polite"></div>
+    <div class="outputs" id="outputs"></div>
+    <p class="note open" id="outNote">Tap any output tile for an explanation with the live numbers behind it.</p>
+  </section>
+
+  <section class="card" aria-label="Controls">
+    <h2>Essential variables</h2>
+    <div id="sliders"></div>
+  </section>
+
+  <section class="card full" aria-label="Light response chart">
+    <h2>Productivity against incident light</h2>
+    <canvas id="chart" width="1080" height="420"></canvas>
+    <p class="sub" id="chartNote"></p>
+  </section>
+
+  <section class="card full" aria-label="Model">
+    <h2>The model, stated plainly</h2>
+    <p>Limitation is <b>multiplicative</b>: each variable contributes a factor between 0 and 1, and the
+    factors multiply. A single factor near zero therefore throttles the whole culture, which is how the
+    limiting factor readout is chosen (the smallest factor wins the label).</p>
+    <div class="eq">μ = μ<sub>max</sub> · f<sub>light</sub> · f<sub>T</sub> · f<sub>pH</sub> · f<sub>DIC</sub> · f<sub>N</sub> · f<sub>P</sub> · f<sub>Fe</sub></div>
+    <p><b>Light, with saturation and photoinhibition</b> (Platt et al., 1980), evaluated layer by layer
+    through the culture and averaged over the light path:</p>
+    <div class="eq">f<sub>light</sub> ∝ mean<sub>z</sub>(1 − e<sup>−I(z)/I<sub>k</sub></sup>) · e<sup>−I<sub>0</sub>/I<sub>inh</sub></sup>,&nbsp; I<sub>k</sub> = 180, I<sub>inh</sub> = 1100 µmol photons m<sup>−2</sup> s<sup>−1</sup> (normalised so the dilute-culture peak equals 1)</div>
+    <p>The saturation term is averaged over depth, while the photoinhibition term uses the incident
+    intensity I<sub>0</sub>, because mixing circulates cells through the bright surface layer even in a
+    dense culture. That circulation exposure is an illustrative simplification.</p>
+    <p><b>Self-shading</b> follows Beer–Lambert attenuation through the biomass:</p>
+    <div class="eq">I(z) = I<sub>0</sub> · e<sup>−k<sub>a</sub>·X·z</sup>,&nbsp; k<sub>a</sub> = 120 m<sup>2</sup> kg<sup>−1</sup> (illustrative), X = biomass (kg m<sup>−3</sup> = g L<sup>−1</sup>), z = depth (m)</div>
+    <p><b>Nutrients and dissolved inorganic carbon (DIC)</b> follow Monod saturation (Monod, 1949):</p>
+    <div class="eq">f<sub>S</sub> = S / (K<sub>S</sub> + S)</div>
+    <p><b>Temperature and pH</b> follow asymmetric Gaussian optimum curves centred on 35 °C and pH 8.0.
+    The reactor runs as a chemostat: at steady state the culture-average growth rate equals the dilution
+    rate plus a small maintenance loss (0.02 d<sup>−1</sup>, illustrative), and the biomass concentration
+    is the value that makes that balance hold. If even a dilute culture cannot grow that fast, the culture
+    washes out. Biomass is capped at 3 g L<sup>−1</sup> (illustrative mixing and gas-transfer limit).
+    Nutrient sliders are the concentrations the cells experience, held there by the feed; nutrient
+    drawdown inside the reactor is not modelled. That is the model's largest simplification.</p>
+    <details>
+      <summary>Parameter values and where they come from</summary>
+      <ul>
+        <li>μ<sub>max</sub> = 3.0 d<sup>−1</sup>. Zavřel et al. (2015) measured a maximum growth rate of
+        0.135 h<sup>−1</sup> (3.24 d<sup>−1</sup>) for <i>Synechocystis</i> sp. PCC 6803 in a flat-panel
+        photobioreactor, with saturating light at 220–360 µmol photons m<sup>−2</sup> s<sup>−1</sup> and an
+        optimal temperature of 35 °C. The light curve here peaks near 350 µmol photons m<sup>−2</sup> s<sup>−1</sup>,
+        inside that reported saturating range.</li>
+        <li>Photoinhibition: Zavřel et al. (2015) saw none up to 660 µmol photons m<sup>−2</sup> s<sup>−1</sup>
+        under red light, so the inhibition term here (I<sub>inh</sub> = 1100) is an illustrative choice that
+        produces a decline at high incident light, in the Platt et al. (1980) form. White-light and
+        outdoor cultures photoinhibit more readily than red-light laboratory cultures.</li>
+        <li>Half-saturation constants: K<sub>DIC</sub> = 0.1 mmol L<sup>−1</sup>, consistent with the strong
+        inorganic-carbon concentrating mechanism of cyanobacteria; K<sub>N</sub> = 0.1 mmol L<sup>−1</sup>,
+        K<sub>P</sub> = 10 µmol L<sup>−1</sup>, and K<sub>Fe</sub> = 0.5 µmol L<sup>−1</sup> are illustrative
+        order-of-magnitude values, labelled as assumptions rather than measurements for this strain.</li>
+        <li>Carbon content of biomass = 50% of dry weight, so fixing 1 g of dry biomass takes up about
+        1.83 g of CO<sub>2</sub> (Chisti, 2007).</li>
+        <li>Photosynthetic quotient = 1.4 mol O<sub>2</sub> evolved per mol CO<sub>2</sub> fixed, the value
+        for growth on nitrate (Laws, 1991). On ammonium it would be about 1.1.</li>
+        <li>pH optimum 8.0, temperature-curve widths, k<sub>a</sub>, the maintenance loss, and the biomass
+        cap are illustrative assumptions chosen to behave sensibly, not fitted values.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="card full" aria-label="Sources">
+    <h2>Sources</h2>
+    <div class="refs">
+      <p>Chisti, Y. (2007). Biodiesel from microalgae. <i>Biotechnology Advances, 25</i>(3), 294–306. https://doi.org/10.1016/j.biotechadv.2007.02.001</p>
+      <p>Laws, E. A. (1991). Photosynthetic quotients, new production and net community production in the open ocean. <i>Deep-Sea Research Part A: Oceanographic Research Papers, 38</i>(1), 143–167. https://doi.org/10.1016/0198-0149(91)90059-O</p>
+      <p>Monod, J. (1949). The growth of bacterial cultures. <i>Annual Review of Microbiology, 3</i>, 371–394. https://doi.org/10.1146/annurev.mi.03.100149.002103</p>
+      <p>Platt, T., Gallegos, C. L., &amp; Harrison, W. G. (1980). Photoinhibition of photosynthesis in natural assemblages of marine phytoplankton. <i>Journal of Marine Research, 38</i>(4), 687–701.</p>
+      <p>Zavřel, T., Sinetova, M. A., Búzová, D., Literáková, P., &amp; Červený, J. (2015). Characterization of a model cyanobacterium <i>Synechocystis</i> sp. PCC 6803 autotrophic growth in a flat-panel photobioreactor. <i>Engineering in Life Sciences</i>. https://doi.org/10.1002/elsc.201300165</p>
+      <p>Zavřel, T., Faizi, M., Loureiro, C., Poschmann, G., Stühler, K., Sinetova, M., Zorina, A., Steuer, R., &amp; Červený, J. (2019). Quantitative insights into the cyanobacterial cell economy. <i>eLife, 8</i>, e42508. https://doi.org/10.7554/eLife.42508</p>
+    </div>
+  </section>
+</main>
+
+<footer>Illustrative educational model. Parameter values are a mix of published measurements for
+<i>Synechocystis</i> sp. PCC 6803 and clearly labelled assumptions, as detailed above.</footer>
+
+<script>
+"use strict";
+/* ---------- Model (pure functions, also exercised by the headless checks) ---------- */
+var PARAMS = {
+  muMax: 3.0,          // d-1, near the 3.24 d-1 measured by Zavrel et al. (2015)
+  Ik: 180,             // umol photons m-2 s-1, light saturation scale
+  Iinh: 1100,           // umol photons m-2 s-1, photoinhibition scale (illustrative)
+  ka: 120,             // m2 kg-1, specific attenuation (illustrative)
+  Topt: 35, sigmaTlow: 16, sigmaThigh: 7,
+  pHopt: 8.0, sigmaPH: 1.2,
+  KsDIC: 0.1,          // mmol/L
+  KsN: 0.1,            // mmol/L (illustrative)
+  KsP: 10,             // umol/L (illustrative)
+  KsFe: 0.5,           // umol/L (illustrative)
+  maintenance: 0.02,   // d-1 (illustrative)
+  Xmax: 3,             // g/L biomass cap (illustrative)
+  carbonFraction: 0.50,
+  PQ: 1.4              // mol O2 per mol CO2, growth on nitrate (Laws, 1991)
+};
+function lightFactorRaw(I){
+  if (I <= 0) return 0;
+  return (1 - Math.exp(-I / PARAMS.Ik)) * Math.exp(-I / PARAMS.Iinh);
+}
+var LIGHT_PEAK_I = PARAMS.Ik * Math.log(1 + PARAMS.Iinh / PARAMS.Ik);
+var LIGHT_PEAK = lightFactorRaw(LIGHT_PEAK_I);
+function lightFactor(I){ return lightFactorRaw(I) / LIGHT_PEAK; }
+function monod(S, Ks){ return S <= 0 ? 0 : S / (Ks + S); }
+function tempFactor(T){
+  var s = T < PARAMS.Topt ? PARAMS.sigmaTlow : PARAMS.sigmaThigh;
+  var d = (T - PARAMS.Topt) / s;
+  return Math.exp(-d * d);
+}
+function phFactor(pH){
+  var d = (pH - PARAMS.pHopt) / PARAMS.sigmaPH;
+  return Math.exp(-d * d);
+}
+/* Depth-averaged light factor: integrate the Platt curve over Beer-Lambert layers. */
+function avgLightFactor(I0, X, depthM){
+  if (I0 <= 0) return 0;
+  var layers = 30, sum = 0;
+  for (var i = 0; i < layers; i++){
+    var z = (i + 0.5) / layers * depthM;
+    sum += (1 - Math.exp(-I0 * Math.exp(-PARAMS.ka * X * z) / PARAMS.Ik));
+  }
+  return sum / layers / LIGHT_PEAK * Math.exp(-I0 / PARAMS.Iinh);
+}
+function factors(p, X){
+  return {
+    light: avgLightFactor(p.light, X, p.depthCm / 100),
+    temperature: tempFactor(p.temp),
+    pH: phFactor(p.pH),
+    DIC: monod(p.dic, PARAMS.KsDIC),
+    nitrogen: monod(p.nitrogen, PARAMS.KsN),
+    phosphorus: monod(p.phosphorus, PARAMS.KsP),
+    iron: monod(p.iron, PARAMS.KsFe)
+  };
+}
+function muAt(p, X){
+  var f = factors(p, X), mu = PARAMS.muMax;
+  for (var k in f) mu *= f[k];
+  return mu;
+}
+/* Steady state of the chemostat: mu(X) = D + maintenance, or washout. */
+function steadyState(p){
+  var target = p.dilution + PARAMS.maintenance;
+  var mu0 = muAt(p, 0);
+  var muBest = mu0;
+  for (var s2 = 1; s2 <= 120; s2++) muBest = Math.max(muBest, muAt(p, PARAMS.Xmax * s2 / 120));
+  var result = { muPotential: mu0, muBest: muBest, target: target, washout: false, capped: false, X: 0 };
+  if (muBest <= target){ result.washout = true; return finish(p, result); }
+  if (muAt(p, PARAMS.Xmax) >= target){
+    result.X = PARAMS.Xmax; result.capped = true; return finish(p, result);
+  }
+  /* Scan for the last downward crossing (mu can rise first as shading relieves photoinhibition). */
+  var steps = 240, prevX = 0, prevMu = mu0, bracket = null;
+  for (var i = 1; i <= steps; i++){
+    var X = PARAMS.Xmax * i / steps, mu = muAt(p, X);
+    if (prevMu >= target && mu < target) bracket = [prevX, X];
+    prevX = X; prevMu = mu;
+  }
+  if (!bracket){ result.X = PARAMS.Xmax; result.capped = true; return finish(p, result); }
+  var lo = bracket[0], hi = bracket[1];
+  for (var j = 0; j < 60; j++){
+    var mid = (lo + hi) / 2;
+    if (muAt(p, mid) >= target) lo = mid; else hi = mid;
+  }
+  result.X = (lo + hi) / 2;
+  return finish(p, result);
+}
+function finish(p, r){
+  r.mu = r.washout ? 0 : muAt(p, r.X);
+  r.factors = factors(p, r.washout ? 0 : r.X);
+  r.productivity = p.dilution * r.X;                 // harvest, g/L/day
+  r.grossProduction = r.mu * r.X;                    // g/L/day
+  r.co2PerL = r.grossProduction * PARAMS.carbonFraction * 44 / 12;  // g CO2/L/day
+  r.co2PerM2 = r.co2PerL * (p.depthCm / 100) * 1000;               // g CO2/m2/day
+  r.o2PerL = r.co2PerL * PARAMS.PQ * 32 / 44;                       // g O2/L/day
+  r.o2PerM2 = r.o2PerL * (p.depthCm / 100) * 1000;
+  r.arealProductivity = r.productivity * (p.depthCm / 100) * 1000; // g/m2/day
+  var names = { light:"Light", temperature:"Temperature", pH:"pH", DIC:"Dissolved inorganic carbon",
+                nitrogen:"Nitrogen", phosphorus:"Phosphorus", iron:"Iron" };
+  var worst = null, worstVal = Infinity;
+  for (var k in r.factors){ if (r.factors[k] < worstVal){ worstVal = r.factors[k]; worst = k; } }
+  r.limitingKey = worst; r.limitingName = names[worst]; r.limitingFactor = worstVal;
+  return r;
+}
+if (typeof module !== "undefined" && module.exports){
+  module.exports = { PARAMS:PARAMS, lightFactor:lightFactor, monod:monod, tempFactor:tempFactor,
+    phFactor:phFactor, avgLightFactor:avgLightFactor, muAt:muAt, steadyState:steadyState,
+    LIGHT_PEAK_I:LIGHT_PEAK_I };
+}
+
+/* ---------- Interface ---------- */
+if (typeof document !== "undefined"){
+var SLIDERS = [
+  { id:"light", label:"Incident light intensity", unit:"µmol photons m⁻² s⁻¹", min:0, max:2000, step:10, value:300,
+    note:function(p,r){ return "Light drives photosynthesis and saturates: <i>Synechocystis</i> sp. PCC 6803 saturated at 220–360 µmol photons m⁻² s⁻¹ in a flat-panel reactor (Zavřel et al., 2015). Past the peak, extra light photoinhibits the cells near the surface. At your current setting the depth-averaged light factor is <b>" + pct(r.factors.light) + "</b> of its peak, after self-shading by <b>" + fmt(r.X,2) + " g L⁻¹</b> of biomass."; } },
+  { id:"dic", label:"CO₂ supply as dissolved inorganic carbon (DIC)", unit:"mmol L⁻¹", min:0, max:20, step:0.1, value:5,
+    note:function(p,r){ return "DIC is the carbon source: dissolved CO₂ plus bicarbonate. Cyanobacteria concentrate inorganic carbon internally, so growth saturates at low DIC. Your DIC factor is <b>" + pct(r.factors.DIC) + "</b>; halving DIC from here would move it to <b>" + pct(monod(p.dic/2, PARAMS.KsDIC)) + "</b>."; } },
+  { id:"temp", label:"Temperature", unit:"°C", min:10, max:45, step:0.5, value:32,
+    note:function(p,r){ return "The reported optimum for this strain is 35 °C, with growth falling off below about 32 °C (Zavřel et al., 2015). Your temperature factor is <b>" + pct(r.factors.temperature) + "</b> of the optimum."; } },
+  { id:"nitrogen", label:"Nitrogen (nitrate)", unit:"mmol L⁻¹", min:0, max:20, step:0.1, value:5,
+    note:function(p,r){ return "Nitrogen builds protein and pigments. This strain cannot fix N₂, so it needs supplied nitrate or ammonium. Your nitrogen factor is <b>" + pct(r.factors.nitrogen) + "</b>. The half-saturation constant used here is an illustrative assumption."; } },
+  { id:"phosphorus", label:"Phosphorus (phosphate)", unit:"µmol L⁻¹", min:0, max:500, step:5, value:100,
+    note:function(p,r){ return "Phosphorus builds DNA, membranes, and ATP. Your phosphorus factor is <b>" + pct(r.factors.phosphorus) + "</b>. The half-saturation constant used here is an illustrative assumption."; } },
+  { id:"iron", label:"Iron", unit:"µmol L⁻¹", min:0, max:50, step:0.5, value:10,
+    note:function(p,r){ return "Iron sits at the heart of the photosynthetic electron transport chain, so demand is high for a trace element. Your iron factor is <b>" + pct(r.factors.iron) + "</b>. The half-saturation constant used here is an illustrative assumption."; } },
+  { id:"pH", label:"pH", unit:"", min:5.5, max:11, step:0.1, value:7.8,
+    note:function(p,r){ return "pH shifts the balance between dissolved CO₂ and bicarbonate and stresses enzymes away from the optimum, set here at pH 8.0 as an illustrative value. Your pH factor is <b>" + pct(r.factors.pH) + "</b>. Photosynthesis itself pushes pH up as DIC is consumed, which real reactors counter with CO₂ injection."; } },
+  { id:"dilution", label:"Dilution rate", unit:"d⁻¹", min:0, max:3, step:0.05, value:0.5,
+    note:function(p,r){ return "Dilution rate is the fraction of the reactor volume replaced per day; its reciprocal is the hydraulic retention time, currently <b>" + (p.dilution > 0 ? fmt(1/p.dilution,1) + " days" : "infinite (batch)") + "</b>. Harvest productivity is dilution rate times biomass. If dilution outruns growth, the culture washes out. Your growth potential at low density is <b>" + fmt(r.muPotential,2) + " d⁻¹</b> against a dilution-plus-maintenance demand of <b>" + fmt(r.target,2) + " d⁻¹</b>."; } },
+  { id:"depthCm", label:"Reactor depth (light path)", unit:"cm", min:1, max:30, step:0.5, value:5,
+    note:function(p,r){ return "A deeper reactor holds more volume per square metre of lit surface, but cells at the back sit in shade. Light at the back wall is currently <b>" + fmt(p.light * Math.exp(-PARAMS.ka * r.X * p.depthCm/100), 0) + " µmol photons m⁻² s⁻¹</b> against <b>" + fmt(p.light,0) + "</b> at the front. Areal productivity is <b>" + fmt(r.arealProductivity,1) + " g m⁻² d⁻¹</b>."; } }
+];
+var OUTPUTS = [
+  { id:"mu", label:"Specific growth rate (steady state)", unit:"d⁻¹", digits:2,
+    note:function(p,r){ return r.washout ? "The culture is washing out, so the steady-state growth rate collapses to zero. Growth potential at low density is <b>" + fmt(r.muPotential,2) + " d⁻¹</b>, below the dilution-plus-maintenance demand of <b>" + fmt(r.target,2) + " d⁻¹</b>." : "At steady state the culture-average growth rate balances dilution plus maintenance: <b>" + fmt(r.mu,2) + " d⁻¹</b>, a doubling time of <b>" + fmt(Math.LN2/r.mu*24,1) + " hours</b>. A dilute culture under the same conditions could grow at <b>" + fmt(r.muPotential,2) + " d⁻¹</b>; self-shading is what slows the dense culture to the balance point."; } },
+  { id:"X", label:"Biomass concentration", unit:"g L⁻¹", digits:2,
+    note:function(p,r){ return "Biomass settles where self-shading slows growth to match dilution. Currently <b>" + fmt(r.X,2) + " g L⁻¹</b>" + (r.capped ? ", at the illustrative cap of 3 g L⁻¹, so growth potential is going unused." : ".") + " Denser is not always better: past a point the back of the reactor is dark and only respires."; } },
+  { id:"productivity", label:"Biomass productivity (harvest)", unit:"g L⁻¹ d⁻¹", digits:2,
+    note:function(p,r){ return "Harvest productivity is dilution rate times biomass: <b>" + fmt(p.dilution,2) + " d⁻¹ × " + fmt(r.X,2) + " g L⁻¹ = " + fmt(r.productivity,2) + " g L⁻¹ d⁻¹</b>, or <b>" + fmt(r.arealProductivity,1) + " g m⁻² d⁻¹</b> of lit surface at the current depth."; } },
+  { id:"co2", label:"CO₂ fixation", unit:"g CO₂ L⁻¹ d⁻¹", digits:2,
+    note:function(p,r){ return "Biomass is about 50% carbon by dry weight, so each gram of new biomass fixes about 1.83 g of CO₂ (Chisti, 2007). Gross production of <b>" + fmt(r.grossProduction,2) + " g L⁻¹ d⁻¹</b> therefore fixes <b>" + fmt(r.co2PerL,2) + " g CO₂ L⁻¹ d⁻¹</b>, which is <b>" + fmt(r.co2PerM2,0) + " g CO₂ m⁻² d⁻¹</b> at the current depth. Fixed carbon is only stored for as long as the biomass or its products last."; } },
+  { id:"o2", label:"O₂ evolution", unit:"g O₂ L⁻¹ d⁻¹", digits:2,
+    note:function(p,r){ return "Oxygen evolution follows the photosynthetic quotient, set here to 1.4 mol O₂ per mol CO₂ for growth on nitrate (Laws, 1991). That gives <b>" + fmt(r.o2PerL,2) + " g O₂ L⁻¹ d⁻¹</b>, or <b>" + fmt(r.o2PerM2,0) + " g O₂ m⁻² d⁻¹</b>. In a closed reactor this oxygen must be stripped out, because high dissolved oxygen drives photorespiration and inhibits growth."; } }
+];
+function fmt(v, d){ return Number(v).toFixed(d); }
+function pct(v){ return Math.round(v * 100) + "%"; }
+
+var state = {};
+var sliderEls = {}, noteEls = {};
+var slidersDiv = document.getElementById("sliders");
+SLIDERS.forEach(function(s){
+  state[s.id] = s.value;
+  var wrap = document.createElement("div"); wrap.className = "slider";
+  wrap.innerHTML = '<div class="row"><label for="sl-' + s.id + '">' + s.label + '</label>' +
+    '<span class="val" id="val-' + s.id + '"></span>' +
+    '<button class="info-btn" aria-label="About ' + s.label + '">i</button></div>' +
+    '<input type="range" id="sl-' + s.id + '" min="' + s.min + '" max="' + s.max + '" step="' + s.step + '" value="' + s.value + '">' +
+    '<div class="note" id="note-' + s.id + '"></div>';
+  slidersDiv.appendChild(wrap);
+  sliderEls[s.id] = wrap.querySelector("input");
+  noteEls[s.id] = wrap.querySelector(".note");
+  sliderEls[s.id].addEventListener("input", function(){
+    state[s.id] = parseFloat(this.value); update();
+  });
+  wrap.querySelector(".info-btn").addEventListener("click", function(){
+    noteEls[s.id].classList.toggle("open"); update();
+  });
+});
+var outputsDiv = document.getElementById("outputs");
+var outValueEls = {};
+OUTPUTS.forEach(function(o){
+  var b = document.createElement("button"); b.className = "out";
+  b.innerHTML = '<span class="label">' + o.label + '</span><span class="value"></span> <span class="unit">' + o.unit + '</span>';
+  b.addEventListener("click", function(){
+    var r = steadyState(state);
+    var n = document.getElementById("outNote");
+    n.innerHTML = o.note(state, r); n.classList.add("open");
+  });
+  outputsDiv.appendChild(b);
+  outValueEls[o.id] = b.querySelector(".value");
+});
+var co2Tile = document.createElement("button"); co2Tile.className = "out wide";
+co2Tile.innerHTML = '<span class="label">CO₂ fixation per lit area</span><span class="value"></span> <span class="unit">g CO₂ m⁻² d⁻¹</span>';
+co2Tile.addEventListener("click", function(){
+  var r = steadyState(state);
+  var n = document.getElementById("outNote");
+  n.innerHTML = OUTPUTS[3].note(state, r); n.classList.add("open");
+});
+outputsDiv.appendChild(co2Tile);
+outValueEls.co2m2 = co2Tile.querySelector(".value");
+
+function update(){
+  var r = steadyState(state);
+  SLIDERS.forEach(function(s){
+    var v = state[s.id];
+    document.getElementById("val-" + s.id).textContent =
+      (s.step < 1 ? fmt(v, s.step < 0.1 ? 2 : 1) : fmt(v, 0)) + (s.unit ? " " + s.unit : "");
+    if (noteEls[s.id].classList.contains("open")) noteEls[s.id].innerHTML = s.note(state, r);
+  });
+  outValueEls.mu.textContent = fmt(r.mu, 2);
+  outValueEls.X.textContent = fmt(r.X, 2);
+  outValueEls.productivity.textContent = fmt(r.productivity, 2);
+  outValueEls.co2.textContent = fmt(r.co2PerL, 2);
+  outValueEls.o2.textContent = fmt(r.o2PerL, 2);
+  outValueEls.co2m2.textContent = fmt(r.co2PerM2, 0);
+  var wash = document.getElementById("washout");
+  if (r.washout){
+    wash.style.display = "block";
+    wash.textContent = "Washout warning: dilution plus maintenance (" + fmt(r.target,2) +
+      " d⁻¹) exceeds the best growth rate at any density (" + fmt(r.muBest,2) +
+      " d⁻¹). The culture is being flushed out faster than it can grow. Lower the dilution rate or relieve the limiting factor.";
+  } else wash.style.display = "none";
+  document.getElementById("limiting").innerHTML =
+    "<b>Limiting factor: " + r.limitingName + "</b> at " + pct(r.limitingFactor) +
+    " of its optimum. Relieving it gives the largest gain; raising a factor already near 100% does almost nothing.";
+  drawChart(r);
+  vesselState = r;
+}
+function drawChart(r){
+  var c = document.getElementById("chart"), ctx = c.getContext("2d");
+  var W = c.width, H = c.height, padL = 74, padR = 24, padT = 26, padB = 52;
+  ctx.clearRect(0, 0, W, H);
+  var pts = [], ymax = 0;
+  for (var I = 0; I <= 2000; I += 25){
+    var p = Object.assign({}, state, { light: I });
+    var y = steadyState(p).productivity;
+    pts.push([I, y]); if (y > ymax) ymax = y;
+  }
+  ymax = Math.max(ymax * 1.15, 0.1);
+  function xPix(I){ return padL + (W - padL - padR) * I / 2000; }
+  function yPix(y){ return H - padB - (H - padT - padB) * y / ymax; }
+  ctx.strokeStyle = "#26525a"; ctx.fillStyle = "#a9c8c4"; ctx.font = "15px system-ui"; ctx.lineWidth = 1;
+  for (var gx = 0; gx <= 2000; gx += 500){
+    ctx.beginPath(); ctx.moveTo(xPix(gx), padT); ctx.lineTo(xPix(gx), H - padB); ctx.stroke();
+    ctx.fillText(String(gx), xPix(gx) - 14, H - padB + 22);
+  }
+  for (var gy = 0; gy <= 4; gy++){
+    var yv = ymax * gy / 4;
+    ctx.beginPath(); ctx.moveTo(padL, yPix(yv)); ctx.lineTo(W - padR, yPix(yv)); ctx.stroke();
+    ctx.fillText(fmt(yv, 2), 12, yPix(yv) + 5);
+  }
+  ctx.fillText("Incident light (µmol photons m⁻² s⁻¹)", W/2 - 150, H - 10);
+  ctx.save(); ctx.translate(18, H/2 + 130); ctx.rotate(-Math.PI/2);
+  ctx.fillText("Biomass productivity (g L⁻¹ d⁻¹)", 0, 0); ctx.restore();
+  ctx.strokeStyle = "#39d0a5"; ctx.lineWidth = 3; ctx.beginPath();
+  pts.forEach(function(pt, i){ if (i === 0) ctx.moveTo(xPix(pt[0]), yPix(pt[1])); else ctx.lineTo(xPix(pt[0]), yPix(pt[1])); });
+  ctx.stroke();
+  ctx.fillStyle = "#ffd166";
+  ctx.beginPath(); ctx.arc(xPix(state.light), yPix(r.productivity), 8, 0, 2*Math.PI); ctx.fill();
+  ctx.strokeStyle = "#0d1f22"; ctx.lineWidth = 2; ctx.stroke();
+  var peak = pts.reduce(function(a,b){ return b[1] > a[1] ? b : a; }, pts[0]);
+  document.getElementById("chartNote").textContent =
+    "The curve recomputes the steady state at every light level with your other sliders held fixed. " +
+    "Under the current settings productivity peaks near " + peak[0] + " µmol photons m⁻² s⁻¹ at " +
+    fmt(peak[1],2) + " g L⁻¹ d⁻¹; the yellow dot is your operating point at " + fmt(state.light,0) +
+    " µmol photons m⁻² s⁻¹ and " + fmt(r.productivity,2) + " g L⁻¹ d⁻¹. " +
+    (state.light > peak[0] ? "You are past the peak: extra light is being wasted or doing damage." :
+     "You are on the rising side: more light would still help, until the peak.");
+}
+/* Animated vessel */
+var vesselState = steadyState(state);
+var bubbles = [];
+for (var bi = 0; bi < 70; bi++) bubbles.push({ x: Math.random(), y: Math.random(), r: 1.5 + Math.random()*3.5, s: 0.0015 + Math.random()*0.004 });
+function drawVessel(t){
+  var c = document.getElementById("vessel"), ctx = c.getContext("2d");
+  var W = c.width, H = c.height, r = vesselState;
+  ctx.clearRect(0, 0, W, H);
+  var vx = 90, vy = 46, vw = W - 180, vh = H - 110;
+  /* light rays from the left panel */
+  var rayAlpha = Math.min(0.85, state.light / 1400);
+  ctx.strokeStyle = "rgba(255,190,60," + rayAlpha + ")"; ctx.lineWidth = 3;
+  for (var i = 0; i < 7; i++){
+    var yy = vy + 24 + i * (vh - 48) / 6;
+    ctx.beginPath(); ctx.moveTo(18, yy); ctx.lineTo(vx - 6, yy + 10); ctx.stroke();
+  }
+  ctx.fillStyle = "#f5b942"; ctx.fillRect(8, vy, 10, vh);
+  /* culture body, colour deepens with biomass */
+  var density = Math.min(1, r.X / 3);
+  var cr = Math.round(190 - 150*density), cg = Math.round(235 - 95*density), cb = Math.round(205 - 130*density);
+  ctx.fillStyle = "rgb(" + cr + "," + cg + "," + cb + ")";
+  ctx.fillRect(vx, vy, vw, vh);
+  /* shading gradient across the light path */
+  var grad = ctx.createLinearGradient(vx, 0, vx + vw, 0);
+  grad.addColorStop(0, "rgba(255,240,180," + (0.45 * Math.min(1, state.light/900)) + ")");
+  grad.addColorStop(1, "rgba(0,40,30," + (0.55 * density) + ")");
+  ctx.fillStyle = grad; ctx.fillRect(vx, vy, vw, vh);
+  /* bubbles, faster and denser with CO2 supply and growth */
+  var bubbleRate = 0.3 + Math.min(1.6, state.dic / 6) + r.mu;
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  bubbles.forEach(function(b){
+    b.y -= b.s * bubbleRate;
+    if (b.y < 0){ b.y = 1; b.x = Math.random(); }
+    ctx.beginPath();
+    ctx.arc(vx + 8 + b.x * (vw - 16), vy + 8 + b.y * (vh - 16), b.r, 0, 2*Math.PI);
+    ctx.fill();
+  });
+  /* vessel outline and fittings */
+  ctx.strokeStyle = "#33565e"; ctx.lineWidth = 4; ctx.strokeRect(vx, vy, vw, vh);
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(vx + vw*0.25, vy); ctx.lineTo(vx + vw*0.25, vy - 22); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(vx + vw*0.75, vy); ctx.lineTo(vx + vw*0.75, vy - 22); ctx.stroke();
+  ctx.fillStyle = "#33565e"; ctx.font = "600 15px system-ui";
+  ctx.fillText("CO₂ in", vx + vw*0.25 - 24, vy - 28);
+  ctx.fillText("O₂ out", vx + vw*0.75 - 24, vy - 28);
+  ctx.fillText("light", 4, vy + vh + 26);
+  ctx.fillText("light path " + fmt(state.depthCm,1) + " cm", vx + vw/2 - 62, vy + vh + 26);
+  ctx.fillText(fmt(r.X,2) + " g L⁻¹", vx + vw - 74, vy + vh + 26);
+  requestAnimationFrame(drawVessel);
+}
+update();
+requestAnimationFrame(drawVessel);
+}
+</script>
+</body>
+</html>
