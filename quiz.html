@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Cyanobacterial Bioreactor Quiz</title>
+    <style>
+      button { min-height: 2.75rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root {
+        --bg: #eaf4ec;
+        --surface: #ffffff;
+        --surface-2: #d7ead9;
+        --ink: #12261a;
+        --muted: #47604f;
+        --line: #bcd8c2;
+        --accent: #15803d;
+        --accent-dark: #166534;
+        --accent-soft: #dcf2e2;
+        --good: #177245;
+        --good-bg: #dff2e6;
+        --bad: #b3372c;
+        --bad-bg: #fbe7e3;
+        --gold: #15803d;
+        --gold-bg: #dcf2e2;
+        --radius: 16px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #08130c;
+          --surface: #102118;
+          --surface-2: #18301f;
+          --ink: #e6f2e9;
+          --muted: #a7c4ae;
+          --line: #274a32;
+          --accent: #86efac;
+          --accent-dark: #ddd6fe;
+          --accent-soft: #2e1065;
+          --good: #6fd598;
+          --good-bg: #173a2a;
+          --bad: #ff9d8f;
+          --bad-bg: #47241f;
+          --gold: #86efac;
+          --gold-bg: #2e1065;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 28px 18px 48px;
+      }
+
+      /* ---------- Header ---------- */
+      .masthead { margin-bottom: 22px; }
+      .backlink { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 8px; color: var(--accent-dark); font-weight: 650; text-decoration: none; }
+      .backlink:hover { text-decoration: underline; }
+      .backlink:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+      .masthead .over {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin: 0 0 6px;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 600;
+        font-size: clamp(1.9rem, 6vw, 2.6rem);
+        line-height: 1.12;
+        margin: 0 0 8px;
+      }
+      .masthead p.lede { margin: 0; color: var(--muted); font-size: 1.02rem; max-width: 34em; }
+
+      /* ---------- Status bar ---------- */
+      .status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+      .status .count { color: var(--muted); font-weight: 500; }
+      .status .score b { color: var(--accent-dark); font-size: 1.05rem; }
+      .track {
+        height: 8px;
+        border-radius: 99px;
+        background: var(--surface-2);
+        overflow: hidden;
+        margin-bottom: 20px;
+      }
+      .track .fill {
+        height: 100%;
+        width: 0%;
+        background: var(--accent);
+        border-radius: 99px;
+        transition: width 0.35s ease;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .track .fill { transition: none; }
+      }
+
+      /* ---------- Card ---------- */
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 26px 22px;
+      }
+      .qnum {
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin: 0 0 8px;
+      }
+      h2.question {
+        font-size: clamp(1.2rem, 4.5vw, 1.45rem);
+        line-height: 1.35;
+        font-weight: 650;
+        margin: 0 0 20px;
+      }
+
+      /* ---------- Options ---------- */
+      .options { display: grid; gap: 10px; }
+      .opt {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        font-size: 1rem;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+        padding: 13px 14px;
+        cursor: pointer;
+        min-height: 52px;
+      }
+      .opt:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+      .opt:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      .opt .letter {
+        flex: 0 0 auto;
+        width: 30px; height: 30px;
+        border-radius: 50%;
+        background: var(--surface-2);
+        color: var(--muted);
+        display: grid;
+        place-items: center;
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+      .opt .mark { margin-left: auto; flex: 0 0 auto; font-weight: 700; font-size: 1.05rem; }
+      .opt:disabled { cursor: default; opacity: 1; }
+      .opt.is-correct { border-color: var(--good); background: var(--good-bg); }
+      .opt.is-correct .letter { background: var(--good); color: #fff; }
+      .opt.is-correct .mark { color: var(--good); }
+      .opt.is-wrong { border-color: var(--bad); background: var(--bad-bg); }
+      .opt.is-wrong .letter { background: var(--bad); color: #fff; }
+      .opt.is-wrong .mark { color: var(--bad); }
+      .opt.is-dim { opacity: 0.55; }
+
+      /* ---------- Feedback ---------- */
+      .feedback {
+        margin-top: 18px;
+        border-radius: 12px;
+        padding: 16px 16px 14px;
+        display: none;
+      }
+      .feedback.show { display: block; }
+      .feedback.good { background: var(--good-bg); }
+      .feedback.bad { background: var(--bad-bg); }
+      .feedback .verdict { font-weight: 700; margin: 0 0 4px; font-size: 1.02rem; }
+      .feedback.good .verdict { color: var(--good); }
+      .feedback.bad .verdict { color: var(--bad); }
+      .feedback p { margin: 0 0 6px; }
+      .feedback .source { margin: 0; font-size: 0.88rem; color: var(--muted); }
+      .feedback .source b { color: var(--ink); font-weight: 600; }
+
+      /* ---------- Buttons ---------- */
+      .actions { margin-top: 20px; display: flex; justify-content: flex-end; }
+      .btn {
+        font: inherit;
+        font-weight: 650;
+        font-size: 1rem;
+        border: none;
+        border-radius: 12px;
+        padding: 12px 26px;
+        min-height: 48px;
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+      }
+      @media (prefers-color-scheme: dark) { .btn { color: #1e1033; } }
+      .btn:hover { background: var(--accent-dark); }
+      @media (prefers-color-scheme: dark) { .btn:hover { background: var(--accent); filter: brightness(1.12); } }
+      .btn:focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 2px; }
+      .btn[hidden] { display: none; }
+
+      /* ---------- Intro & results ---------- */
+      .intro-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 18px 0 22px;
+      }
+      .intro-meta span {
+        background: var(--surface-2);
+        border-radius: 99px;
+        padding: 6px 14px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .intro .actions, .results .actions { justify-content: flex-start; }
+      .results { text-align: left; }
+      .results .big-score {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(3rem, 12vw, 4.2rem);
+        line-height: 1;
+        margin: 4px 0 6px;
+      }
+      .results .big-score small { font-size: 0.42em; color: var(--muted); }
+      .results .verdict-line { font-size: 1.15rem; font-weight: 650; margin: 0 0 8px; }
+      .results p.note { color: var(--muted); margin: 0; max-width: 32em; }
+      .breakdown { margin: 20px 0 4px; display: grid; gap: 8px; }
+      .breakdown .row {
+        display: flex; gap: 10px; align-items: baseline;
+        background: var(--surface-2);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 0.94rem;
+      }
+      .breakdown .row .tag { font-weight: 700; flex: 0 0 auto; }
+      .breakdown .row .tag.ok { color: var(--good); }
+      .breakdown .row .tag.no { color: var(--bad); }
+      .breakdown .row .ans { color: var(--muted); }
+      [hidden] { display: none !important; }
+
+      footer {
+        max-width: 680px;
+        margin: 26px auto 0;
+        padding: 0 18px 40px;
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="masthead">
+        <a class="backlink" href="https://neilbeckwith.github.io/cyanobacterial-bioreactor/">Cyanobacterial photobioreactor simulator</a>
+        <p class="over">Cyanobacterial photobioreactor</p>
+        <h1>Cyanobacterial Bioreactor Quiz</h1>
+        <p class="lede">Ten questions on growing Synechocystis sp. PCC 6803, from multiplicative limitation and self-shading to Monod saturation, washout and the photosynthetic quotient. Every number comes from the simulator. Unless a question says otherwise, the numbers describe its default settings, labelled as defaults in the question.</p>
+      </header>
+
+      <!-- Status bar (quiz + results) -->
+      <div id="statusBar" hidden>
+        <div class="status">
+          <span class="count" id="qCount">Question 1 of 10</span>
+          <span class="score">Score&nbsp;<b id="scoreVal">0</b></span>
+        </div>
+        <div class="track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" id="progressTrack">
+          <div class="fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <!-- Intro -->
+      <section class="card intro" id="introCard">
+        <h2 class="question" style="margin-bottom:6px;">How it works</h2>
+        <p style="margin:0; color:var(--muted);">One question at a time. Pick an answer and you get the result right away, with a short explanation and the source behind it. The answer order changes every time you play.</p>
+        <div class="intro-meta">
+          <span>10 questions</span>
+          <span>4 choices each</span>
+          <span>Instant feedback</span>
+        </div>
+        <div class="actions">
+          <button class="btn" id="startBtn" type="button">Start the quiz</button>
+        </div>
+      </section>
+
+      <!-- Quiz -->
+      <section class="card" id="quizCard" hidden aria-live="off">
+        <p class="qnum" id="qTopic"></p>
+        <h2 class="question" id="qText"></h2>
+        <div class="options" id="options"></div>
+        <div class="feedback" id="feedback" role="status" aria-live="polite">
+          <p class="verdict" id="verdict"></p>
+          <p id="explain"></p>
+          <p class="source" id="sourceLine"></p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="nextBtn" type="button" hidden>Next question</button>
+        </div>
+      </section>
+
+      <!-- Results -->
+      <section class="card results" id="resultsCard" hidden>
+        <p class="qnum">Your result</p>
+        <p class="big-score"><span id="finalScore">0</span><small> / 10</small></p>
+        <p class="verdict-line" id="finalVerdict"></p>
+        <p class="note" id="finalNote"></p>
+        <div class="breakdown" id="breakdown"></div>
+        <div class="actions" style="margin-top:22px;">
+          <button class="btn" id="againBtn" type="button">Play again</button>
+        </div>
+      </section>
+
+    </div>
+
+    <footer>
+      <p>Companion to <a href="https://neilbeckwith.github.io/cyanobacterial-bioreactor/">Cyanobacterial Photobioreactor Simulator</a>, the interactive simulator this quiz is drawn from. Numbers tied to slider settings describe the simulator's defaults, labelled in each question, and they change when the sliders move.</p>
+      <p>Sources: Chisti (2007); Laws (1991); Monod (1949); Platt, Gallegos, and Harrison (1980); Zavřel et al. (2015, 2019).</p>
+    </footer>
+
+    <script>
+      var QUESTIONS = [
+        {
+                "topic": "The strain",
+                "q": "Which organism does the simulator grow, and can it fix atmospheric N₂?",
+                "options": [
+                        "Synechocystis sp. PCC 6803, a model freshwater cyanobacterium; no, it needs supplied nitrate or ammonium",
+                        "Synechocystis sp. PCC 6803; yes, it fixes all the nitrogen it needs",
+                        "A marine diatom; no, it needs supplied silicate",
+                        "Anabaena sp. PCC 7120; yes, in heterocysts"
+                ],
+                "correct": 0,
+                "explain": "The reactor grows Synechocystis sp. PCC 6803, a model freshwater cyanobacterium. This strain cannot fix N₂, so the nitrogen slider supplies nitrate. Iron still matters at trace levels because it sits in the photosynthetic electron transport chain.",
+                "source": "Cyanobacterial Photobioreactor Simulator; Zavřel et al. (2015)"
+        },
+        {
+                "topic": "Multiplicative limitation",
+                "q": "How does the model combine light, temperature, pH, DIC, nitrogen, phosphorus and iron limitation?",
+                "options": [
+                        "Multiplicatively: μ = μmax · flight · fT · fpH · fDIC · fN · fP · fFe, each factor 0 to 1",
+                        "Additively: the seven factors are summed and divided by seven",
+                        "Only the single smallest factor counts and the rest are ignored",
+                        "The factors are averaged, so one zero factor only cuts growth by a seventh"
+                ],
+                "correct": 0,
+                "explain": "Each variable contributes a factor between 0 and 1 and the factors multiply, so one factor near zero throttles the whole culture. The limiting-factor readout names the smallest factor. That is also why a generous nutrient supply cannot rescue a culture starved of light.",
+                "source": "Model section of the Cyanobacterial Photobioreactor Simulator"
+        },
+        {
+                "topic": "Default steady state",
+                "q": "At the simulator's default sliders, what steady state does the culture settle at?",
+                "options": [
+                        "Growth 0.52 d⁻¹, biomass 1.07 g L⁻¹, productivity 0.53 g L⁻¹ d⁻¹, light limiting at 22% of peak",
+                        "Growth 3.0 d⁻¹, biomass 3.0 g L⁻¹, productivity 1.5 g L⁻¹ d⁻¹, iron limiting",
+                        "Growth 0.52 d⁻¹, biomass 0.20 g L⁻¹, productivity 0.10 g L⁻¹ d⁻¹, DIC limiting",
+                        "The culture washes out at the defaults"
+                ],
+                "correct": 0,
+                "explain": "Defaults (300 µmol photons m⁻² s⁻¹, 32 °C, pH 7.8, dilution 0.5 d⁻¹, 5 cm depth) settle at growth 0.52 d⁻¹, biomass 1.07 g L⁻¹ and harvest productivity 0.53 g L⁻¹ d⁻¹, with CO₂ fixation 1.02 g L⁻¹ d⁻¹. Light is the limiting factor at 22% of its peak because the dense culture shades itself. These are default-slider numbers and change when the sliders move.",
+                "source": "Default settings in the Cyanobacterial Photobioreactor Simulator"
+        },
+        {
+                "topic": "Light saturation and photoinhibition",
+                "q": "Where does the model's light curve peak, and what did Zavřel et al. (2015) actually measure?",
+                "options": [
+                        "Peak near 350 µmol photons m⁻² s⁻¹; measured saturation at 220–360, μmax 3.24 d⁻¹ at 35 °C, no photoinhibition up to 660 under red light",
+                        "Peak at 1100; measured saturation at 1100–1400 and strong inhibition from 300",
+                        "Peak near 180; measured μmax 0.52 d⁻¹ at 32 °C",
+                        "Peak at 2000, the top of the slider; no saturation was observed"
+                ],
+                "correct": 0,
+                "explain": "With Ik = 180 and Iinh = 1100 µmol photons m⁻² s⁻¹ in the Platt et al. (1980) form, the dilute-culture light curve peaks near 350, inside the 220–360 saturating range Zavřel et al. (2015) reported. They measured μmax = 0.135 h⁻¹ (3.24 d⁻¹) at an optimal 35 °C and saw no photoinhibition up to 660 under red light, so the model's inhibition term is a labelled illustrative choice; white-light and outdoor cultures photoinhibit more readily.",
+                "source": "Zavřel et al. (2015); Platt et al. (1980), as presented in the simulator"
+        },
+        {
+                "topic": "Self-shading",
+                "q": "At the defaults (300 µmol photons m⁻² s⁻¹ in, 1.07 g L⁻¹ biomass, 5 cm depth), roughly how much light reaches the back wall?",
+                "options": [
+                        "About 0.5 µmol photons m⁻² s⁻¹, almost none",
+                        "About 150, half of the incident light",
+                        "About 290, barely attenuated",
+                        "About 30, a tenth of the incident light"
+                ],
+                "correct": 0,
+                "explain": "Beer–Lambert attenuation, I(z) = I0 · e^(−ka·X·z) with ka = 120 m² kg⁻¹ (illustrative), X = 1.07 g L⁻¹ and z = 0.05 m, gives 300 · e^(−6.4) ≈ 0.5 µmol photons m⁻² s⁻¹ at the back wall. Self-shading, not the incident light, is what holds the default culture to a 22% light factor, and why denser is not always better: the back of the reactor is dark and only respires.",
+                "source": "Default settings and model section of the Cyanobacterial Photobioreactor Simulator"
+        },
+        {
+                "topic": "Monod saturation",
+                "q": "Nutrients and DIC follow Monod saturation, fS = S/(KS + S). What is the factor when S equals KS, and what is KS for DIC here?",
+                "options": [
+                        "0.50, half of maximum; K_DIC = 0.1 mmol L⁻¹, low because cyanobacteria concentrate inorganic carbon internally",
+                        "1.00, fully saturated; K_DIC = 5 mmol L⁻¹, the default slider value",
+                        "0.10; K_DIC = 10 µmol L⁻¹, the same as phosphorus",
+                        "0.50; K_DIC = 0.5 µmol L⁻¹, the same as iron"
+                ],
+                "correct": 0,
+                "explain": "At S = KS the Monod factor is exactly one half, which is what a half-saturation constant means. K_DIC = 0.1 mmol L⁻¹ reflects the strong inorganic-carbon concentrating mechanism of cyanobacteria, so growth saturates at low DIC. K_N = 0.1 mmol L⁻¹, K_P = 10 µmol L⁻¹ and K_Fe = 0.5 µmol L⁻¹ are labelled illustrative order-of-magnitude assumptions, not measurements for this strain.",
+                "source": "Monod (1949); parameter notes in the Cyanobacterial Photobioreactor Simulator"
+        },
+        {
+                "topic": "Chemostat balance and washout",
+                "q": "The reactor runs as a chemostat. When does the culture wash out?",
+                "options": [
+                        "When even a dilute culture cannot grow as fast as dilution plus the 0.02 d⁻¹ maintenance loss",
+                        "When biomass reaches the 3 g L⁻¹ cap",
+                        "When dilution is set to zero, making it a batch culture",
+                        "When pH rises above 8.0 as DIC is consumed"
+                ],
+                "correct": 0,
+                "explain": "At steady state the culture-average growth rate equals the dilution rate plus a small maintenance loss (0.02 d⁻¹, illustrative), and biomass is whatever makes that balance hold through self-shading. If even a dilute, unshaded culture cannot grow that fast, cells leave faster than they divide and the culture washes out. The 3 g L⁻¹ cap is a separate illustrative mixing and gas-transfer limit.",
+                "source": "Model section of the Cyanobacterial Photobioreactor Simulator"
+        },
+        {
+                "topic": "Carbon content",
+                "q": "Biomass is about 50% carbon by dry weight. How much CO₂ does fixing 1 g of dry biomass take up, and what does that give at the defaults?",
+                "options": [
+                        "About 1.83 g CO₂ per gram; 1.02 g CO₂ L⁻¹ d⁻¹ at the default productivity",
+                        "0.50 g CO₂ per gram; 0.27 g CO₂ L⁻¹ d⁻¹ at the defaults",
+                        "3.67 g CO₂ per gram; 2.04 g CO₂ L⁻¹ d⁻¹ at the defaults",
+                        "1.00 g CO₂ per gram, by mass balance; 0.53 g CO₂ L⁻¹ d⁻¹"
+                ],
+                "correct": 0,
+                "explain": "Half a gram of carbon is 0.5 × 44/12 ≈ 1.83 g of CO₂ (Chisti, 2007). At the default gross production that fixes 1.02 g CO₂ L⁻¹ d⁻¹, about 51 g CO₂ m⁻² d⁻¹ over the 5 cm light path. The simulator is careful about the claim: fixed carbon is only stored for as long as the biomass or its products last.",
+                "source": "Chisti (2007), as presented in the Cyanobacterial Photobioreactor Simulator"
+        },
+        {
+                "topic": "Photosynthetic quotient",
+                "q": "What photosynthetic quotient does the model use, and why does the nitrogen source change it?",
+                "options": [
+                        "1.4 mol O₂ per mol CO₂ on nitrate (Laws, 1991); about 1.1 on ammonium, because nitrate reduction releases extra oxygen",
+                        "1.0 exactly, always, from CO₂ + H₂O → CH₂O + O₂",
+                        "0.7 on nitrate and 1.4 on ammonium",
+                        "2.8, because each CO₂ fixed splits two water molecules"
+                ],
+                "correct": 0,
+                "explain": "The quotient is set to 1.4 mol O₂ evolved per mol CO₂ fixed, the value for growth on nitrate (Laws, 1991); on ammonium it would be about 1.1, because reducing nitrate to biomass nitrogen is extra reductive work paid for by water splitting. In a closed reactor the evolved oxygen must be stripped out, since high dissolved oxygen drives photorespiration and inhibits growth.",
+                "source": "Laws (1991), as presented in the Cyanobacterial Photobioreactor Simulator"
+        },
+        {
+                "topic": "Honest simplifications",
+                "q": "Which simplifications does the simulator itself flag?",
+                "options": [
+                        "Nutrient sliders are concentrations held by the feed with no drawdown modelled (its largest simplification); several parameters are labelled illustrative; it is an educational model, not a design tool",
+                        "None: every parameter is measured for this strain and it can size a real reactor",
+                        "Only the colour scheme; the biology is exact",
+                        "It omits light entirely and models nutrients only"
+                ],
+                "correct": 0,
+                "explain": "The app states its limits plainly: nutrient drawdown inside the reactor is not modelled, which it calls the model's largest simplification; the photoinhibition scale, attenuation coefficient, maintenance loss, biomass cap, pH optimum and nutrient half-saturation constants are illustrative assumptions; and the whole simulator is for learning how variables interact, not for sizing or operating a real reactor. Measured anchors, μmax and the 35 °C optimum from Zavřel et al. (2015), are kept separate from assumptions.",
+                "source": "Model and parameter sections of the Cyanobacterial Photobioreactor Simulator"
+        }
+];
+
+      var LETTERS = ["A", "B", "C", "D"];
+
+      var els = {
+        statusBar: document.getElementById("statusBar"),
+        qCount: document.getElementById("qCount"),
+        scoreVal: document.getElementById("scoreVal"),
+        progressTrack: document.getElementById("progressTrack"),
+        progressFill: document.getElementById("progressFill"),
+        introCard: document.getElementById("introCard"),
+        quizCard: document.getElementById("quizCard"),
+        resultsCard: document.getElementById("resultsCard"),
+        qTopic: document.getElementById("qTopic"),
+        qText: document.getElementById("qText"),
+        options: document.getElementById("options"),
+        feedback: document.getElementById("feedback"),
+        verdict: document.getElementById("verdict"),
+        explain: document.getElementById("explain"),
+        sourceLine: document.getElementById("sourceLine"),
+        nextBtn: document.getElementById("nextBtn"),
+        startBtn: document.getElementById("startBtn"),
+        againBtn: document.getElementById("againBtn"),
+        finalScore: document.getElementById("finalScore"),
+        finalVerdict: document.getElementById("finalVerdict"),
+        finalNote: document.getElementById("finalNote"),
+        breakdown: document.getElementById("breakdown")
+      };
+
+      var state = { deck: [], idx: 0, score: 0, answered: false, history: [] };
+
+      function shuffle(arr) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+
+      function buildDeck() {
+        // Fresh deck each play: question order shuffled, and each
+        // question's four options shuffled independently.
+        return shuffle(QUESTIONS).map(function (item) {
+          var opts = item.options.map(function (text, i) {
+            return { text: text, isCorrect: i === item.correct };
+          });
+          return {
+            topic: item.topic,
+            q: item.q,
+            options: shuffle(opts),
+            correctText: item.options[item.correct],
+            explain: item.explain,
+            source: item.source
+          };
+        });
+      }
+
+      function updateStatus() {
+        els.qCount.textContent = "Question " + (state.idx + 1) + " of " + state.deck.length;
+        els.scoreVal.textContent = state.score;
+        var done = state.idx + (state.answered ? 1 : 0);
+        var pct = Math.round((done / state.deck.length) * 100);
+        els.progressFill.style.width = pct + "%";
+        els.progressTrack.setAttribute("aria-valuenow", done);
+      }
+
+      function startQuiz() {
+        state.deck = buildDeck();
+        state.idx = 0;
+        state.score = 0;
+        state.history = [];
+        els.introCard.hidden = true;
+        els.resultsCard.hidden = true;
+        els.quizCard.hidden = false;
+        els.statusBar.hidden = false;
+        renderQuestion();
+      }
+
+      function renderQuestion() {
+        var item = state.deck[state.idx];
+        state.answered = false;
+        els.qTopic.textContent = item.topic;
+        els.qText.textContent = item.q;
+        els.feedback.className = "feedback";
+        els.nextBtn.hidden = true;
+        els.nextBtn.textContent = state.idx === state.deck.length - 1 ? "See your results" : "Next question";
+        els.options.innerHTML = "";
+
+        item.options.forEach(function (opt, i) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "opt";
+          var letter = document.createElement("span");
+          letter.className = "letter";
+          letter.textContent = LETTERS[i];
+          var label = document.createElement("span");
+          label.textContent = opt.text;
+          var mark = document.createElement("span");
+          mark.className = "mark";
+          mark.setAttribute("aria-hidden", "true");
+          btn.appendChild(letter);
+          btn.appendChild(label);
+          btn.appendChild(mark);
+          btn.addEventListener("click", function () { answer(btn, opt); });
+          els.options.appendChild(btn);
+        });
+
+        updateStatus();
+        els.quizCard.scrollIntoView({ block: "start" });
+      }
+
+      function answer(btn, opt) {
+        if (state.answered) return;
+        state.answered = true;
+        var item = state.deck[state.idx];
+
+        var buttons = els.options.querySelectorAll(".opt");
+        buttons.forEach(function (b, i) {
+          b.disabled = true;
+          var o = item.options[i];
+          var mark = b.querySelector(".mark");
+          if (o.isCorrect) {
+            b.classList.add("is-correct");
+            mark.textContent = "✓";
+          } else if (b === btn) {
+            b.classList.add("is-wrong");
+            mark.textContent = "✕";
+          } else {
+            b.classList.add("is-dim");
+          }
+        });
+
+        if (opt.isCorrect) state.score++;
+        state.history.push({ topic: item.topic, ok: opt.isCorrect, correctText: item.correctText });
+
+        els.feedback.className = "feedback show " + (opt.isCorrect ? "good" : "bad");
+        els.verdict.textContent = opt.isCorrect ? "Correct." : "Not quite. The correct answer is highlighted above.";
+        els.explain.textContent = item.explain;
+        els.sourceLine.innerHTML = "";
+        var bEl = document.createElement("b");
+        bEl.textContent = "Source: ";
+        els.sourceLine.appendChild(bEl);
+        els.sourceLine.appendChild(document.createTextNode(item.source));
+
+        els.nextBtn.hidden = false;
+        updateStatus();
+        els.nextBtn.focus();
+      }
+
+      function next() {
+        if (state.idx < state.deck.length - 1) {
+          state.idx++;
+          renderQuestion();
+        } else {
+          showResults();
+        }
+      }
+
+      function showResults() {
+        els.quizCard.hidden = true;
+        els.resultsCard.hidden = false;
+        els.qCount.textContent = "Finished";
+        els.scoreVal.textContent = state.score;
+        els.progressFill.style.width = "100%";
+        els.progressTrack.setAttribute("aria-valuenow", state.deck.length);
+        els.finalScore.textContent = state.score;
+
+        var s = state.score;
+        var verdict, note;
+        if (s === 10) {
+          verdict = "A perfect run.";
+          note = "From photon energy to photolysis, every answer in place. Play again and the questions and answers will come in a new order.";
+        } else if (s >= 8) {
+          verdict = "Strong work.";
+          note = "You know this simulator well. The breakdown below shows the correct answer for anything that tripped you up.";
+        } else if (s >= 5) {
+          verdict = "A solid start.";
+          note = "You have the shape of the subject. Check the breakdown below for the correct answers, then try again. The order changes every play.";
+        } else {
+          verdict = "Plenty to pick up here.";
+          note = "The bioreactor has a lot of moving parts. The breakdown below gives the correct answer for each question, with the sources in the quiz itself if you play again.";
+        }
+        els.finalVerdict.textContent = verdict;
+        els.finalNote.textContent = note;
+
+        els.breakdown.innerHTML = "";
+        state.history.forEach(function (h, i) {
+          var row = document.createElement("div");
+          row.className = "row";
+          var tag = document.createElement("span");
+          tag.className = "tag " + (h.ok ? "ok" : "no");
+          tag.textContent = h.ok ? "✓" : "✕";
+          var txt = document.createElement("span");
+          var strong = document.createElement("b");
+          strong.textContent = (i + 1) + ". " + h.topic + ": ";
+          txt.appendChild(strong);
+          var ans = document.createElement("span");
+          ans.className = "ans";
+          ans.textContent = h.correctText;
+          txt.appendChild(ans);
+          row.appendChild(tag);
+          row.appendChild(txt);
+          els.breakdown.appendChild(row);
+        });
+
+        els.resultsCard.scrollIntoView({ block: "start" });
+        els.againBtn.focus();
+      }
+
+      els.startBtn.addEventListener("click", startQuiz);
+      els.againBtn.addEventListener("click", startQuiz);
+      els.nextBtn.addEventListener("click", next);
+    </script>
+  </body>
+</html>

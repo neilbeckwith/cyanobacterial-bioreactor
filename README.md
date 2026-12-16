@@ -11,6 +11,10 @@ real reactor.
 
 **Live site:** [neilbeckwith.github.io/cyanobacterial-bioreactor](https://neilbeckwith.github.io/cyanobacterial-bioreactor/)
 
+**Quiz:** [Take the quiz](https://neilbeckwith.github.io/cyanobacterial-bioreactor/quiz.html),
+a 10-question companion drawn from the simulator's own numbers, with
+explanations and sources.
+
 ## What you can move
 
 Sliders for incident light intensity (µmol photons m⁻² s⁻¹), CO₂ supply as
