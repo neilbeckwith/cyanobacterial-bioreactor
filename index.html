@@ -53,8 +53,19 @@
     h1{font-size:1.3rem}
   }
 </style>
+<style id="wcag-a11y">/* WCAG 2.2 AA shared fixes 2026-12-24: visible focus, skip link, 24px targets, reduced motion */
+:focus-visible{outline:3px solid #d97706!important;outline-offset:2px}
+.skip-link{position:absolute;left:-9999px;top:0;background:#111827;color:#fff;padding:.6rem 1rem;z-index:999;border-radius:0 0 8px 0}
+.skip-link:focus{left:0;color:#fff}
+button{min-height:24px;min-width:24px}
+input[type=checkbox],input[type=radio]{width:24px;height:24px;flex:none}
+input[type=range]{min-height:24px}
+.backlink{display:inline-block;padding:.35rem 0}
+a[href$="quiz.html"]{display:inline-block;padding:.3rem 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
 </head>
-<body>
+<body><a class="skip-link" href="#main">Skip to main content</a>
 <header>
   <h1>Cyanobacterial Photobioreactor Simulator</h1>
   <p class="sub">An illustrative, interactive model of a flat-panel photobioreactor growing
@@ -65,10 +76,10 @@
   <a class="quizlink" href="quiz.html">Take the quiz</a>
 </header>
 
-<main>
+<main id="main" tabindex="-1">
   <section class="card" aria-label="Reactor and outputs">
     <h2>The reactor</h2>
-    <canvas id="vessel" width="640" height="430"></canvas>
+    <canvas id="vessel" width="640" height="430" role="img" aria-label="Photobioreactor vessel showing culture density and light. Growth, oxygen and carbon outputs are given as text in the outputs panel.">Photobioreactor vessel. Outputs are given as text.</canvas>
     <div id="washout" role="alert"></div>
     <div id="limiting" aria-live="polite"></div>
     <div class="outputs" id="outputs"></div>
@@ -82,7 +93,7 @@
 
   <section class="card full" aria-label="Light response chart">
     <h2>Productivity against incident light</h2>
-    <canvas id="chart" width="1080" height="420"></canvas>
+    <canvas id="chart" width="1080" height="420" role="img" aria-label="Light response chart: growth rate against light intensity, showing saturation. The modelled values are given as text in the outputs panel.">Light response chart. Modelled values are given as text.</canvas>
     <p class="sub" id="chartNote"></p>
   </section>
 
@@ -308,7 +319,7 @@ SLIDERS.forEach(function(s){
   var wrap = document.createElement("div"); wrap.className = "slider";
   wrap.innerHTML = '<div class="row"><label for="sl-' + s.id + '">' + s.label + '</label>' +
     '<span class="val" id="val-' + s.id + '"></span>' +
-    '<button class="info-btn" aria-label="About ' + s.label + '">i</button></div>' +
+    '<button class="info-btn" aria-label="i: About ' + s.label + '">i</button></div>' +
     '<input type="range" id="sl-' + s.id + '" min="' + s.min + '" max="' + s.max + '" step="' + s.step + '" value="' + s.value + '">' +
     '<div class="note" id="note-' + s.id + '"></div>';
   slidersDiv.appendChild(wrap);
