@@ -2,13 +2,14 @@
 <html lang="en-CA">
 <head>
 <meta charset="utf-8">
+<script>/* nb-theme: white by default; Night mode choice persists */(function(){try{var t=localStorage.getItem("nb-theme");document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light");}catch(e){document.documentElement.setAttribute("data-theme","light");}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cyanobacterial Photobioreactor Simulator</title>
 <meta name="description" content="Interactive simulator of a flat-panel cyanobacterial photobioreactor growing Synechocystis sp. PCC 6803: light, CO2, nutrients, temperature, pH and dilution.">
 <style>
   :root{
-    --bg:#0d1f22; --panel:#143036; --panel2:#1a3d44; --ink:#eaf6f4; --muted:#a9c8c4;
-    --accent:#39d0a5; --accent2:#ffd166; --warn:#ff7b72; --line:#26525a;
+    --bg:#ffffff; --panel:#f2f8f6; --panel2:#e2f0ec; --ink:#102a2e; --muted:#3d5a5e;
+    --accent:#0b7a5c; --accent2:#8a5a00; --warn:#b3372c; --line:#bcd8d2;
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
@@ -64,8 +65,22 @@ input[type=range]{min-height:24px}
 a[href$="quiz.html"]{display:inline-block;padding:.3rem 0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
+<style id="nb-theme-style">/* nb-theme: white default, Night mode toggle (2026-12-31) */
+:root{color-scheme:light}html[data-theme="dark"]{color-scheme:dark}
+.nb-theme-bar{display:flex;justify-content:flex-end;max-width:1180px;margin:0 auto;padding:10px 16px 0}
+.nb-theme-toggle{font:inherit;font-size:.92rem;font-weight:650;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+.nb-theme-toggle:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+html[data-theme="dark"] .nb-theme-toggle{background:rgba(255,255,255,.08)}
+html[data-theme="dark"]{--bg:#0d1f22;--panel:#143036;--panel2:#1a3d44;--ink:#eaf6f4;--muted:#a9c8c4;--accent:#39d0a5;--accent2:#ffd166;--warn:#ff7b72;--line:#26525a}
+html[data-theme="light"] .disclaimer{background:#fdf6e9;border-color:#d9b26a;color:#5c430f}
+html[data-theme="light"] #chart{background:#ffffff}html[data-theme="light"] .eq{background:#f2f8f6}
+html[data-theme="light"] #washout{background:#fdf0ec;border-color:#c0563f;color:#7c2d1e}
+html[data-theme="light"] #limiting{background:#e9f6f0;border-color:#7fb8a4}
+@media (max-width:820px){main{grid-template-columns:minmax(0,1fr)}.card{min-width:0}.eq{max-width:100%}.refs{overflow-wrap:anywhere}}
+</style>
 </head>
 <body><a class="skip-link" href="#main">Skip to main content</a>
+<div class="nb-theme-bar"><button class="nb-theme-toggle" type="button" aria-pressed="false" aria-label="Night mode">Night mode</button></div>
 <header>
   <h1>Cyanobacterial Photobioreactor Simulator</h1>
   <p class="sub">An illustrative, interactive model of a flat-panel photobioreactor growing
@@ -395,7 +410,8 @@ function drawChart(r){
   ymax = Math.max(ymax * 1.15, 0.1);
   function xPix(I){ return padL + (W - padL - padR) * I / 2000; }
   function yPix(y){ return H - padB - (H - padT - padB) * y / ymax; }
-  ctx.strokeStyle = "#26525a"; ctx.fillStyle = "#a9c8c4"; ctx.font = "15px system-ui"; ctx.lineWidth = 1;
+  var nbDark = document.documentElement.getAttribute("data-theme") === "dark";
+  ctx.strokeStyle = nbDark ? "#26525a" : "#9db8b4"; ctx.fillStyle = nbDark ? "#a9c8c4" : "#3d5a5e"; ctx.font = "15px system-ui"; ctx.lineWidth = 1;
   for (var gx = 0; gx <= 2000; gx += 500){
     ctx.beginPath(); ctx.moveTo(xPix(gx), padT); ctx.lineTo(xPix(gx), H - padB); ctx.stroke();
     ctx.fillText(String(gx), xPix(gx) - 14, H - padB + 22);
@@ -408,7 +424,7 @@ function drawChart(r){
   ctx.fillText("Incident light (µmol photons m⁻² s⁻¹)", W/2 - 150, H - 10);
   ctx.save(); ctx.translate(18, H/2 + 130); ctx.rotate(-Math.PI/2);
   ctx.fillText("Biomass productivity (g L⁻¹ d⁻¹)", 0, 0); ctx.restore();
-  ctx.strokeStyle = "#39d0a5"; ctx.lineWidth = 3; ctx.beginPath();
+  ctx.strokeStyle = nbDark ? "#39d0a5" : "#0b7a5c"; ctx.lineWidth = 3; ctx.beginPath();
   pts.forEach(function(pt, i){ if (i === 0) ctx.moveTo(xPix(pt[0]), yPix(pt[1])); else ctx.lineTo(xPix(pt[0]), yPix(pt[1])); });
   ctx.stroke();
   ctx.fillStyle = "#ffd166";
@@ -477,5 +493,6 @@ update();
 requestAnimationFrame(drawVessel);
 }
 </script>
+<script>/* nb-theme toggle */(function(){var b=document.querySelector(".nb-theme-toggle");if(!b)return;function sync(){b.setAttribute("aria-pressed",document.documentElement.getAttribute("data-theme")==="dark"?"true":"false");}sync();b.addEventListener("click",function(){var next=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",next);try{localStorage.setItem("nb-theme",next);}catch(e){}sync();if(typeof window.update==="function"){try{window.update();}catch(e){}}});})();</script>
 </body>
 </html>
